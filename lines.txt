@@ -1,0 +1,131 @@
+# name|text. style: subject first, then state. terse, no pronouns, no advice, no hedging.
+# spell letters out where needed so the model doesn't improvise.
+x_band|X band.
+k_band|K band.
+ka_band|KA band.
+laser|Laser.
+systems_ready|Systems ready.
+front|Front.
+rear|Rear.
+side|Side.
+speed_camera|Speed camera ahead.
+red_light|Red light camera.
+lockout|Location locked out.
+coolant_ok|Engine at operating temperature.
+check_engine|Check engine.
+low_fuel|Fuel level low.
+goodbye|System shutdown.
+
+# vehicle. obd-ii standard PIDs: coolant, voltage, fuel, ambient temp, codes, speed, rpm.
+# tpms / doors / seatbelt / brake fluid are manufacturer-specific, not standard obd.
+tire_pressure|Tire pressure low.
+tire_fl|Front left tire pressure low.
+tire_fr|Front right tire pressure low.
+tire_rl|Rear left tire pressure low.
+tire_rr|Rear right tire pressure low.
+oil_pressure|Oil pressure low.
+oil_temp_high|Oil temperature high.
+engine_overheat|Engine temperature critical.
+engine_cold|Engine below operating temperature.
+battery_low|Battery voltage low.
+charging_fault|Charging system fault.
+fuel_reserve|Fuel reserve active.
+ice_warning|Ice warning. Ambient temperature near freezing.
+trans_temp|Transmission temperature high.
+brake_fluid|Brake fluid low.
+parking_brake|Parking brake engaged.
+door_open|Door open.
+trunk_open|Trunk open.
+seatbelt|Seatbelt unfastened.
+headlights|Headlamps on.
+washer_fluid|Washer fluid low.
+traction_off|Traction control off.
+service_due|Service due.
+oil_change|Oil change due.
+new_code|Diagnostic trouble code stored.
+codes_cleared|Diagnostic codes cleared.
+speed_warning|Speed threshold exceeded.
+redline|Redline.
+
+# faults / trouble-code families (decoded from DTCs)
+misfire|Misfire detected.
+running_lean|Engine running lean.
+o2_sensor|Oxygen sensor fault.
+catalyst|Catalyst efficiency low.
+evap_leak|Evaporative system leak.
+coolant_level|Coolant level low.
+abs_fault|Anti-lock brake fault.
+airbag_fault|Airbag system fault.
+steering_fault|Power steering fault.
+limp_mode|Limp mode active.
+bulb_out|Exterior lamp failure.
+# indicators / reminders
+turn_signal_on|Turn signal active.
+high_beams|High beams on.
+hood_open|Hood open.
+key_battery|Key fob battery low.
+# system / link
+obd_connected|Vehicle link established.
+obd_lost|Vehicle link lost.
+sensor_error|Sensor error.
+all_clear|All systems nominal.
+
+# drive modes
+mode_road|Road mode.
+mode_eco|Eco mode.
+mode_sport|Sport mode.
+mode_offroad|Off-road mode.
+mode_snow|Snow mode.
+mode_tow|Tow mode engaged.
+# off-road
+low_range|Low range engaged.
+diff_lock|Differential locked.
+hill_descent|Hill descent control active.
+pitch_warning|Pitch angle high.
+roll_warning|Roll angle critical.
+# towing
+trailer_connected|Trailer connected.
+trailer_disconnected|Trailer disconnected.
+trailer_sway|Trailer sway detected.
+trailer_brake|Trailer brake fault.
+# combustion faults
+knock|Engine knock detected.
+fuel_pressure|Fuel pressure low.
+boost_high|Boost pressure high.
+boost_low|Boost pressure low.
+throttle_fault|Throttle control fault.
+maf_fault|Mass airflow sensor fault.
+crank_sensor|Crankshaft position sensor fault.
+trans_slip|Transmission slip detected.
+# electric
+ev_ready|Vehicle ready.
+soc_low|Battery charge low.
+soc_critical|Battery charge critical.
+range_low|Range low.
+pack_temp_high|Battery temperature high.
+pack_temp_low|Battery temperature low.
+motor_temp|Motor temperature high.
+reduced_power|Propulsion power reduced.
+hv_fault|High voltage system fault.
+isolation_fault|Isolation fault.
+inverter_fault|Inverter fault.
+cell_imbalance|Cell imbalance detected.
+thermal_fault|Thermal management fault.
+charge_port|Charge port open.
+charging_started|Charging.
+charging_complete|Charging complete.
+charge_fault|Charging fault.
+regen_limited|Regenerative braking limited.
+# driver assist / chassis
+tpms_fault|Tire pressure sensor fault.
+radar_blocked|Front radar blocked.
+camera_blocked|Front camera blocked.
+lane_keep_off|Lane keeping unavailable.
+brake_system|Brake system fault.
+park_sensor|Parking sensor fault.
+# maintenance flags
+brake_pads|Brake pad wear.
+tire_rotation|Tire rotation due.
+air_filter|Air filter service due.
+cabin_filter|Cabin filter service due.
+software_update|Software update available.

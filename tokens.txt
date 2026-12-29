@@ -1,0 +1,46 @@
+# building blocks for spoken readouts. stitch.py glues these together.
+# numbers are read digit by digit ("2 1 5" -> "two one five"), like an instrument readout.
+d0|Zero.
+d1|One.
+d2|Two.
+d3|Three.
+d4|Four.
+d5|Five.
+d6|Six.
+d7|Seven.
+d8|Eight.
+d9|Nine.
+point|Point.
+minus|Minus.
+# dtc letters (P0301, C1234, ...)
+p|P.
+c|C.
+b|B.
+u|You.
+# units
+degrees|Degrees.
+volts|Volts.
+psi|P S I.
+percent|Percent.
+mph|Miles per hour.
+rpm|R P M.
+# subjects
+coolant_temp|Coolant temperature.
+oil_temp|Oil temperature.
+intake_temp|Intake temperature.
+ambient_temp|Ambient temperature.
+battery|Battery voltage.
+tire|Tire pressure.
+fuel|Fuel level.
+code|Code.
+engine_speed|Engine speed.
+vehicle_speed|Vehicle speed.
+# ev / off-road readouts
+soc|Battery charge.
+range|Range.
+miles|Miles.
+pack_temp|Battery temperature.
+motor_temp|Motor temperature.
+pitch|Pitch.
+roll|Roll angle.
+trans_temp|Transmission temperature.

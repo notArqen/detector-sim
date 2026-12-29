@@ -1,0 +1,1358 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Detector Sim</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<style>
+  :root {
+    --app: #1b1c1f; --chrome: #232427; --panel: #26282c; --well: #1d1e21; --line: #34363b; --line-soft: #2c2e32;
+    --text: #d9dbde; --dim: #8b9098; --faint: #5d6269;
+    --accent: #3f86ff; --accent-dim: #24406f; --ok: #3fbf4a;
+    --info: #8fb8ff; --caution: #ffc23a; --warning: #ff8a1f; --critical: #ff3b30;
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--app); color: var(--text); font: 12px/1.35 Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; overflow: hidden; }
+  svg.lucide { width: 16px; height: 16px; stroke-width: 1.75; flex: none; }
+
+  /* ---------- app shell ---------- */
+  .app { display: grid; grid-template-rows: 44px 1fr; height: 100vh; }
+  .work { display: grid; grid-template-columns: 1fr 360px; min-height: 0; }
+  @media (max-width: 900px) { body { overflow: auto; } .app { height: auto; } .work { grid-template-columns: 1fr; } }
+
+  /* ---------- toolbar ---------- */
+  .toolbar { display: flex; align-items: center; gap: 10px; padding: 0 10px; background: var(--chrome); border-bottom: 1px solid #111; overflow-x: auto; }
+  .toolbar .name { font: 600 11px Inter; letter-spacing: .12em; color: var(--dim); padding-right: 6px; white-space: nowrap; }
+  .toolbar .sep { width: 1px; height: 22px; background: var(--line); flex: none; }
+  .toolbar .spacer { flex: 1; }
+  .grp { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .grp > .cap { color: var(--faint); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; margin-right: 2px; }
+
+  button {
+    font: 500 12px Inter; color: var(--text); background: transparent; border: 1px solid transparent; border-radius: 6px;
+    height: 28px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer;
+    transition: transform 140ms var(--ease-out), background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+  }
+  @media (hover: hover) and (pointer: fine) { button:hover { background: #303237; } }
+  button:active { transform: scale(0.97); }
+  button.on { background: var(--accent-dim); border-color: var(--accent); color: #fff; }
+  button.icon { width: 28px; padding: 0; }
+  button:disabled { opacity: .35; pointer-events: none; }
+  .seg { display: inline-flex; background: var(--well); border: 1px solid var(--line); border-radius: 7px; padding: 2px; gap: 2px; }
+  .seg button { height: 24px; }
+  .seg button.on { background: #3a3d43; border-color: transparent; color: #fff; }
+  #ign { width: 34px; height: 30px; border-radius: 8px; border-color: var(--line); background: var(--well); color: var(--dim); }
+  #ign.on { color: #fff; background: #1f4d29; border-color: var(--ok); }
+
+  /* one floating tooltip on top of everything (scroll containers can't clip it). instant: seen constantly */
+  #tip {
+    position: fixed; z-index: 100; pointer-events: none; display: none;
+    background: #0e0f10; color: var(--text); border: 1px solid var(--line); padding: 4px 7px; border-radius: 5px;
+    font: 500 11px Inter; white-space: nowrap; box-shadow: 0 6px 16px -6px #000;
+  }
+
+  /* ---------- stage (viewport + log dock) ---------- */
+  .stage { display: grid; grid-template-rows: 1fr 210px; min-height: 0; min-width: 0; }
+  .viewport {
+    container-type: size; display: grid; place-items: center; position: relative; overflow: hidden;
+    background: radial-gradient(circle at 50% 45%, #26282c 0%, #19191b 70%);
+    background-image: radial-gradient(#2a2c30 1px, transparent 1px); background-size: 18px 18px;
+  }
+  @media (max-width: 900px) { .viewport { height: 46vw; min-height: 260px; } }
+  .vp-badges { position: absolute; left: 12px; top: 10px; display: flex; gap: 6px; }
+  .badge { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 5px; background: #222327; border: 1px solid var(--line); color: var(--dim); font: 600 10px Inter; letter-spacing: .08em; text-transform: uppercase; }
+  .badge svg.lucide { width: 13px; height: 13px; }
+
+  .device {
+    width: min(92cqw, calc((100cqh - 56px) * 2.3)); padding: 4.2% 2.8% 2.6%; border-radius: 3.6cqw; position: relative;
+    background: linear-gradient(180deg, #232427 0%, #121314 55%, #0b0b0c 100%);
+    box-shadow: 0 1px 0 #3a3b3e inset, 0 -1px 0 #000 inset, 0 30px 60px -20px #000, 0 2px 4px #000;
+  }
+  .device .keys { position: absolute; top: 1.3%; right: 4.5%; display: flex; gap: 1%; width: 30%; height: 3.6%; }
+  .device .keys span { flex: 1; border-radius: 3px; background: linear-gradient(#2c2d30, #1d1e20); box-shadow: 0 1px 0 #3d3e41 inset, 0 1px 2px #000; }
+  .lcd { aspect-ratio: 600 / 234; border-radius: 1.6cqw; background: #03050a; position: relative; overflow: hidden; box-shadow: 0 0 0 2px #000, 0 0 0 3px #2a2b2e, inset 0 0 24px #000; transition: opacity 220ms var(--ease-out); }
+  .lcd canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+  .lcd::before { /* pixel grid */
+    content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 1; opacity: .28;
+    background:
+      repeating-linear-gradient(90deg, transparent 0 calc(100% / 600 - 1px), #000 calc(100% / 600 - 1px) calc(100% / 600)),
+      repeating-linear-gradient(0deg, transparent 0 calc(100% / 234 - 1px), #000 calc(100% / 234 - 1px) calc(100% / 234));
+  }
+  .lcd::after { content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: linear-gradient(160deg, rgba(255,255,255,.07) 0%, rgba(255,255,255,0) 38%); }
+  .lcd.off { opacity: .05; }
+  /* factory unit: a screen built into the dash. no housing, no keys, no pixel grid, just glass */
+  .device.factory { background: none; box-shadow: none; padding: 0; border-radius: 0; }
+  .device.factory .keys { display: none; }
+  .device.factory .lcd {
+    border-radius: 2.2cqw; background: #000;
+    box-shadow: 0 0 0 1px #2c2d31, 0 0 0 2px #0a0a0b, 0 40px 80px -30px rgba(0,0,0,.9);
+  }
+  .device.factory .lcd canvas { image-rendering: auto; }
+  .device.factory .lcd::before { display: none; }
+  .device.factory .lcd::after { background: linear-gradient(165deg, rgba(255,255,255,.05) 0%, rgba(255,255,255,0) 30%); }
+
+  .dock { display: grid; grid-template-rows: 30px 1fr; background: var(--panel); border-top: 1px solid #111; min-height: 0; }
+  .dock-head { display: flex; align-items: center; gap: 8px; padding: 0 10px; border-bottom: 1px solid var(--line-soft); color: var(--dim); font: 600 11px Inter; }
+  .dock-head .spacer { flex: 1; }
+  .dock-head .q { font-weight: 500; color: var(--faint); }
+  .log { overflow: auto; font: 12px/1 Inter; }
+  .log .r { display: grid; grid-template-columns: 70px 76px 1fr 110px; align-items: center; height: 26px; padding: 0 10px; border-bottom: 1px solid var(--line-soft); }
+  .log .r:nth-child(odd) { background: #24262a; }
+  .log .t { color: var(--faint); font-variant-numeric: tabular-nums; }
+  .log .lv { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; }
+  .log .lv i { width: 7px; height: 7px; border-radius: 2px; background: currentColor; }
+  .log .v { color: var(--dim); text-align: right; font-variant-numeric: tabular-nums; }
+  .log .empty { color: var(--faint); padding: 14px 10px; }
+
+  /* ---------- properties panel ---------- */
+  .props { background: var(--panel); border-left: 1px solid #111; overflow-y: auto; min-height: 0; }
+  details { border-bottom: 1px solid #1a1b1d; }
+  summary { list-style: none; display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; cursor: pointer; font: 600 11px Inter; color: var(--text); background: #2a2c31; user-select: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary .chev { transition: transform 160ms var(--ease-out); color: var(--faint); }
+  details:not([open]) summary .chev { transform: rotate(-90deg); }
+  summary .ico { color: var(--dim); }
+  summary .aside { margin-left: auto; color: var(--faint); font-weight: 500; }
+  .pb { padding: 10px; display: grid; gap: 8px; }
+  .sub { color: var(--faint); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; margin-top: 2px; }
+
+  .prop { display: grid; grid-template-columns: 18px 84px 1fr 58px 22px; align-items: center; gap: 8px; height: 24px; }
+  .prop .pin { width: 22px; height: 22px; padding: 0; color: var(--faint); }
+  .prop .pin svg.lucide { width: 13px; height: 13px; color: inherit; }
+  .prop .pin.on { color: var(--caution); background: transparent; border-color: transparent; }
+  .prop .pin:disabled { visibility: hidden; }
+  .prop svg.lucide { color: var(--faint); width: 15px; height: 15px; }
+  .prop label { color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .prop .val { text-align: right; font-variant-numeric: tabular-nums; background: var(--well); border: 1px solid var(--line-soft); border-radius: 4px; height: 22px; line-height: 20px; padding: 0 6px; cursor: ew-resize; user-select: none; }
+  .prop.ro .val { cursor: default; color: var(--dim); }
+  .prop[hidden] { display: none; }
+  input[type=range] { width: 100%; accent-color: var(--accent); height: 16px; }
+
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .tile { height: 52px; flex-direction: column; gap: 4px; border: 1px solid var(--line-soft); background: var(--well); border-radius: 7px; color: var(--dim); font-size: 10px; padding: 0 2px; }
+  .tile svg.lucide { width: 18px; height: 18px; }
+  .tile span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .tile.on { color: #fff; }
+  .tile[hidden] { display: none; }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .chip { height: 26px; border: 1px solid var(--line-soft); background: var(--well); border-radius: 6px; color: var(--text); font-size: 11px; padding: 0 8px; }
+  .chip i.d { width: 6px; height: 6px; border-radius: 50%; background: var(--c, var(--warning)); }
+  .chip.on { border-color: var(--accent); background: var(--accent-dim); }
+  .chip[hidden], #faults > [hidden] { display: none !important; }
+
+  /* radar: band chips + direction pad + strength meter */
+  .radar { display: grid; grid-template-columns: 1fr 96px; gap: 12px; align-items: start; }
+  .bandrow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .band { height: 40px; border: 1px solid var(--line-soft); background: var(--well); border-radius: 7px; font: 700 15px "Barlow Semi Condensed"; color: var(--dim); }
+  .band.on { background: #4a1714; border-color: var(--critical); color: #fff; }
+  .pad { display: grid; grid-template-columns: repeat(3, 30px); grid-template-rows: repeat(3, 30px); gap: 3px; }
+  .pad button { width: 30px; height: 30px; padding: 0; background: var(--well); border-color: var(--line-soft); color: var(--dim); }
+  .pad button.on { color: #fff; }
+  .pad .mid { color: var(--faint); }
+  .meter { display: flex; gap: 3px; height: 18px; cursor: pointer; }
+  .meter i { flex: 1; border-radius: 2px; background: #2f3237; }
+  .meter i.on:nth-child(-n+2) { background: #3fbf4a; }
+  .meter i.on:nth-child(n+3):nth-child(-n+4) { background: #c7d63a; }
+  .meter i.on:nth-child(n+5):nth-child(-n+6) { background: #f08c25; }
+  .meter i.on:nth-child(n+7) { background: #e5352b; }
+
+  /* tires: top-down car with a value at each corner */
+  /* acceleration curve editor: drag the points, like a graph editor */
+  .curve-wrap { position: relative; background: var(--well); border: 1px solid var(--line-soft); border-radius: 7px; height: 150px; }
+  .curve-wrap canvas { display: block; width: 100%; height: 100%; cursor: ns-resize; touch-action: none; }
+
+  .tires { display: grid; grid-template-columns: 1fr 64px 1fr; grid-template-rows: 1fr 1fr; gap: 8px 10px; align-items: center; }
+  .tires .car { grid-row: 1 / 3; grid-column: 2; height: 108px; border: 1.5px solid #4a4e55; border-radius: 22px 22px 14px 14px; position: relative; }
+  .tires .car::before { content: ""; position: absolute; left: 10px; right: 10px; top: 22px; height: 22px; border: 1.5px solid #3c4046; border-radius: 6px 6px 2px 2px; }
+  .tires .car::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 14px; height: 14px; border: 1.5px solid #3c4046; border-radius: 2px 2px 5px 5px; }
+  .tire { display: grid; gap: 3px; }
+  .tire.r { text-align: right; }
+  .tire .val { font: 600 15px "Barlow Semi Condensed"; background: var(--well); border: 1px solid var(--line-soft); border-radius: 5px; height: 28px; line-height: 26px; padding: 0 8px; cursor: ew-resize; user-select: none; font-variant-numeric: tabular-nums; }
+  .tire .val.low { color: var(--warning); border-color: #6a4314; }
+  .tire small { color: var(--faint); font-size: 10px; letter-spacing: .06em; }
+</style>
+</head>
+<body>
+<div id="tip"></div>
+<div class="app">
+  <header class="toolbar">
+    <span class="name">DETECTOR SIM</span>
+    <button id="ign" data-tip="Ignition"><i data-lucide="power"></i></button>
+    <div class="sep"></div>
+    <div class="grp"><span class="cap">Drive</span><div class="seg" id="drivetrain"></div></div>
+    <div class="sep"></div>
+    <div class="grp"><span class="cap">Mode</span><div class="seg" id="modes"></div></div>
+    <div class="sep"></div>
+    <div class="grp"><span class="cap">Telemetry</span>
+      <button id="auto" class="on" data-tip="Simulate the vehicle from speed"><i data-lucide="wand-sparkles"></i>Auto</button>
+      <div class="seg" id="timescale"></div>
+    </div>
+    <div class="sep"></div>
+    <div class="grp"><span class="cap">Unit</span>
+      <div class="seg" id="unit">
+        <button data-u="factory" data-tip="Built into the dash: bezel-less, retina"><i data-lucide="monitor"></i>Factory</button>
+        <button data-u="aftermarket" class="on" data-tip="Dash-mounted detector: plastic housing, pixel tft"><i data-lucide="radar"></i>Aftermarket</button>
+      </div>
+    </div>
+    <div class="spacer"></div>
+    <div class="grp">
+      <button class="icon" id="mute" data-tip="Mute"><i data-lucide="volume-2"></i></button>
+      <input type="range" id="vol" min="0" max="1" step="0.05" value="0.8" style="width:90px">
+    </div>
+  </header>
+
+  <div class="work">
+    <div class="stage">
+      <div class="viewport">
+        <div class="vp-badges" id="badges"></div>
+        <div class="device">
+          <div class="keys"><span></span><span></span><span></span></div>
+          <div class="lcd off" id="lcd"><canvas id="scr" width="600" height="234"></canvas></div>
+        </div>
+      </div>
+      <div class="dock">
+        <div class="dock-head"><i data-lucide="list"></i>Announcements<span class="spacer"></span><span class="q" id="qinfo"></span><button class="icon" id="logclear" data-tip="Clear log"><i data-lucide="trash-2"></i></button></div>
+        <div class="log" id="log"><div class="empty">Turn the ignition on to start.</div></div>
+      </div>
+    </div>
+
+    <aside class="props">
+      <details open>
+        <summary><i data-lucide="chevron-down" class="chev"></i><i data-lucide="radar" class="ico"></i>Radar &amp; laser<span class="aside" id="radarAside">idle</span></summary>
+        <div class="pb">
+          <div class="radar">
+            <div style="display:grid; gap:10px">
+              <div class="bandrow" id="bands"></div>
+              <div class="sub">Signal strength</div>
+              <div class="meter" id="meter"></div>
+              <div class="chips" style="margin-top:2px">
+                <button class="chip" id="camera"><i data-lucide="camera"></i>Speed camera</button>
+                <button class="chip" id="redlight"><i data-lucide="octagon-alert"></i>Red light</button>
+              </div>
+            </div>
+            <div style="display:grid; gap:6px; justify-items:center">
+              <div class="pad" id="pad"></div>
+              <div class="sub">Direction</div>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <details open>
+        <summary><i data-lucide="chevron-down" class="chev"></i><i data-lucide="activity" class="ico"></i>Telemetry</summary>
+        <div class="pb" id="telemetry"></div>
+      </details>
+
+      <details open>
+        <summary><i data-lucide="chevron-down" class="chev"></i><i data-lucide="spline" class="ico"></i>Dynamics<span class="aside" id="dynAside"></span></summary>
+        <div class="pb">
+          <div class="chips" id="presets"></div>
+          <div class="curve-wrap"><canvas id="curve"></canvas></div>
+          <div class="prop" style="grid-template-columns: 18px 84px 1fr 58px 22px"><i data-lucide="octagon-minus"></i><label>Braking</label><input type="range" id="brake" min="4" max="35" step="1"><span class="val" id="brakeVal"></span><span></span></div>
+        </div>
+      </details>
+
+      <details open>
+        <summary><i data-lucide="chevron-down" class="chev"></i><i data-lucide="circle-dot" class="ico"></i>Tires<span class="aside">psi · drag to change</span></summary>
+        <div class="pb"><div class="tires" id="tires"></div></div>
+      </details>
+
+      <details open>
+        <summary><i data-lucide="chevron-down" class="chev"></i><i data-lucide="car-front" class="ico"></i>Body &amp; controls</summary>
+        <div class="pb"><div class="tiles" id="body"></div></div>
+      </details>
+
+      <details open>
+        <summary><i data-lucide="chevron-down" class="chev"></i><i data-lucide="triangle-alert" class="ico"></i>Faults<span class="aside">click to inject</span></summary>
+        <div class="pb" id="faults"></div>
+      </details>
+
+      <details>
+        <summary><i data-lucide="chevron-down" class="chev"></i><i data-lucide="wrench" class="ico"></i>Maintenance flags</summary>
+        <div class="pb"><div class="chips" id="flags"></div></div>
+      </details>
+
+      <details open>
+        <summary><i data-lucide="chevron-down" class="chev"></i><i data-lucide="cpu" class="ico"></i>Diagnostics</summary>
+        <div class="pb"><div class="tiles" id="system"></div></div>
+      </details>
+    </aside>
+  </div>
+</div>
+
+<script type="module">
+import { RULES, MODES, EVENT_COOLDOWN, range } from "./rules.js";
+
+const $ = (id) => document.getElementById(id);
+const h = (html) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild; };
+const icons = () => window.lucide?.createIcons();
+const ROOT = ".";
+const alerts = await (await fetch(`${ROOT}/alerts.json`)).json();
+const LEVELS = alerts.levels;
+// labels come straight from the voice lines, so screen text always matches what she says
+const LABEL = {};
+for (const row of (await (await fetch(`${ROOT}/lines.txt`)).text()).split("\n")) {
+  const m = row.match(/^([a-z0-9_]+)\|(.+)$/);
+  if (m) LABEL[m[1]] = m[2].replace(/\.$/, "");
+}
+
+// ---------------------------------------------------------------- state
+const S = {
+  ignition: false, startedCold: false, ev: false, mode: "road",
+  target: 0, // speed slider = where the driver wants to be; speed = what the car is actually doing
+  speed: 0, rpm: 0, gear: 0, load: 0, odo: 48213, coolant: 120, oilTemp: 130, transTemp: 140, volts: 12.6, fuel: 62, ambient: 48,
+  soc: 78, packTemp: 76, motorTemp: 110, pitch: 0, roll: 0,
+  tires: [33, 33, 32, 32],
+  door: false, trunk: false, hood: false, belt: true, pbrake: false, signal: false, lamps: false, highbeam: false,
+  port: false, plugged: false, trailer: false, sway: false, lowRange: false, diffLock: false, hillDescent: false,
+  flags: {
+    service_due: false, oil_change: false, air_filter: false, washer_fluid: false, key_battery: false, bulb_out: false,
+    brake_pads: false, tire_rotation: false, cabin_filter: false, software_update: false, traction_off: false,
+  },
+  radar: null, // {band, dir, strength, base}
+  codes: [],
+};
+const drive = () => (S.ev ? "ev" : "gas");
+
+// ---------------------------------------------------------------- audio
+const AC = new AudioContext();
+const master = AC.createGain(); master.connect(AC.destination);
+const voiceBus = AC.createGain(); voiceBus.connect(master);
+const radarBus = AC.createGain(); radarBus.connect(master);
+let muted = false, volume = 0.8;
+const applyVol = () => master.gain.setTargetAtTime(muted ? 0 : volume, AC.currentTime, 0.01);
+applyVol();
+
+// public build (build-web.sh) flips CLONE off: no cloned audio ships, the phone's own voice reads the lines
+const CLONE = false;
+const TOKEN = {};
+if (!CLONE) for (const row of (await (await fetch(`${ROOT}/tokens.txt`)).text()).split("\n")) {
+  const m = row.match(/^([a-z0-9_]+)\|(.+)$/);
+  if (m) TOKEN[m[1]] = m[2].replace(/\.$/, "");
+}
+function speak({ say }) {
+  return new Promise((done) => {
+    if (!window.speechSynthesis) return done();
+    const u = new SpeechSynthesisUtterance(say);
+    u.lang = "en-US"; u.volume = muted ? 0 : volume;
+    const end = () => { clearTimeout(t); done(); };
+    const t = setTimeout(end, 1500 + say.length * 100); // some browsers drop onend
+    u.onend = u.onerror = end;
+    speechSynthesis.speak(u);
+  });
+}
+
+const cache = new Map();
+function load(path) {
+  if (!CLONE && path.startsWith("voice/")) {
+    const id = path.slice(6, -4);
+    return Promise.resolve({ say: LABEL[id] || id.replace(/_/g, " ") });
+  }
+  if (!cache.has(path)) cache.set(path, fetch(`${ROOT}/out/${path}`).then((r) => {
+    if (!r.ok) throw new Error(`missing ${path}`);
+    return r.arrayBuffer();
+  }).then((b) => AC.decodeAudioData(b)));
+  return cache.get(path);
+}
+
+const live = new Set();
+function play(buffer, bus = voiceBus) {
+  if (buffer.say) return speak(buffer);
+  return new Promise((done) => {
+    const src = AC.createBufferSource();
+    src.buffer = buffer; src.connect(bus);
+    src.onended = () => { live.delete(src); done(); };
+    live.add(src); src.start();
+  });
+}
+// play only the first `sec` of a buffer, with a quick fade so the cut doesn't click
+function playBurst(buffer, sec, bus = radarBus) {
+  return new Promise((done) => {
+    const src = AC.createBufferSource(), g = AC.createGain();
+    src.buffer = buffer; src.connect(g); g.connect(bus);
+    const t = AC.currentTime, end = Math.min(sec, buffer.duration);
+    g.gain.setValueAtTime(1, t + end - 0.03); g.gain.linearRampToValueAtTime(0, t + end);
+    src.onended = () => { live.delete(src); done(); };
+    live.add(src); src.start(t, 0, end);
+  });
+}
+function stopVoice() { if (!CLONE) window.speechSynthesis?.cancel(); for (const s of live) { try { s.stop(); } catch {} } live.clear(); }
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// readouts: same rules as stitch.py. digits glued tight, groups looser, silence trimmed.
+function spell(v) {
+  const w = String(v);
+  if (/^[PCBU]\d{4}$/i.test(w)) return [w[0].toLowerCase(), ...[...w.slice(1)].map((c) => `d${c}`)];
+  if (/^-?\d+(\.\d+)?$/.test(w)) return [...(w.startsWith("-") ? ["minus"] : []), ...[...w.replace("-", "")].map((c) => (c === "." ? "point" : `d${c}`))];
+  return null;
+}
+function trim(buf) {
+  const x = buf.getChannelData(0);
+  let peak = 0; for (const v of x) peak = Math.max(peak, Math.abs(v));
+  const th = peak * 0.01;
+  let a = 0, b = x.length - 1;
+  while (a < b && Math.abs(x[a]) < th) a++;
+  while (b > a && Math.abs(x[b]) < th) b--;
+  const pad = Math.round(buf.sampleRate * 0.01);
+  return x.slice(Math.max(0, a - pad), Math.min(x.length, b + pad));
+}
+async function readout(template, value) {
+  const groups = template.map((t) => (t === "{value}" ? spell(value) : [t])).filter(Boolean);
+  if (!CLONE) return { say: groups.map((g) => g.map((n) => TOKEN[n] ?? n).join(" ")).join(", ") };
+  const bufs = await Promise.all(groups.map((g) => Promise.all(g.map((n) => load(`tokens/${n}.wav`)))));
+  const sr = bufs[0][0].sampleRate, parts = [];
+  bufs.forEach((g, gi) => g.forEach((b, i) => {
+    parts.push(trim(b));
+    const last = gi === bufs.length - 1 && i === g.length - 1;
+    if (!last) parts.push(new Float32Array(Math.round(sr * (i < g.length - 1 ? 0.06 : 0.18))));
+  }));
+  const len = parts.reduce((n, p) => n + p.length, 0), out = AC.createBuffer(1, len, sr), d = out.getChannelData(0);
+  let o = 0; for (const p of parts) { d.set(p, o); o += p.length; }
+  return out;
+}
+
+// ---------------------------------------------------------------- alert queue
+// one speaker. higher priority first; critical (and radar) interrupt anything below them.
+const queue = [];
+let current = null, token = 0;
+const lastEvent = {};
+
+function makeItem(id, value) {
+  const a = alerts.alerts[id] || { level: "info", voice: id };
+  const lvl = LEVELS[a.level];
+  return { id, value, level: a.level, pri: a.pri ?? lvl.priority, tone: a.tone || lvl.tone, voice: a.voice, readout: a.readout, t: performance.now() };
+}
+function enqueue(item) {
+  if (current && item.pri >= 4 && item.pri > current.pri) { token++; stopVoice(); queue.unshift(current); current = null; }
+  const dupe = queue.findIndex((q) => q.id === item.id);
+  if (dupe >= 0) queue.splice(dupe, 1);
+  queue.push(item);
+  queue.sort((a, b) => b.pri - a.pri || a.t - b.t);
+  pump();
+}
+function fire(id, value) { enqueue(makeItem(id, value)); }
+function event(id, value) {
+  if (!S.ignition) return;
+  const now = performance.now();
+  if (now - (lastEvent[id] ?? -1e9) < EVENT_COOLDOWN) return;
+  lastEvent[id] = now; fire(id, value);
+}
+
+async function pump() {
+  if (current || !queue.length || !S.ignition && !queue[0].always) return;
+  current = queue.shift();
+  const my = ++token, it = current;
+  try {
+    show(it);
+    log(it);
+    radarBus.gain.setTargetAtTime(0.18, AC.currentTime, 0.03); // duck the radar beeps under her
+    if (it.steps) { await it.steps(() => my === token); }
+    else {
+      if (it.tone) { await play(await load(`tones/${it.tone}.wav`)); if (my !== token) return; await wait(90); }
+      if (it.voice) { await play(await load(`voice/${it.voice}.wav`)); if (my !== token) return; }
+      if (it.readout && it.value !== undefined) { await wait(220); if (my !== token) return; await play(await readout(it.readout, it.value)); }
+    }
+  } catch (e) { console.warn(e); }
+  finally {
+    if (my === token) {
+      if (shown === it) shownUntil = performance.now() + 6000; // keep it on screen a while after she finishes
+      current = null;
+      radarBus.gain.setTargetAtTime(1, AC.currentTime, 0.08);
+      setTimeout(pump, 260);
+    }
+  }
+}
+
+// ---------------------------------------------------------------- rules engine
+const rs = {};
+function evaluate() {
+  const now = performance.now();
+  for (const [id, r] of Object.entries(RULES)) {
+    const st = (rs[id] ||= { active: false, since: 0, last: -1e9, spoke: false });
+    const exists = !r.only || r.only === drive();
+    const on = exists && (S.ignition || id === "headlights") ? r.when(S) : false;
+    if (!st.active) {
+      if (!on) { st.since = 0; continue; }
+      st.since ||= now;
+      if (now - st.since < (r.hold || 0)) continue;
+      if (r.once && st.spoke) continue;
+      if (r.parked && S.speed > 3) continue;
+      if (now - st.last < (r.cooldown || 0)) continue;
+      st.active = true; st.last = now; st.spoke = true;
+      fire(id, r.value?.(S));
+    } else {
+      const off = !exists || (r.clear ? r.clear(S) : !on);
+      if (off) { st.active = false; st.since = 0; continue; }
+      const rep = LEVELS[alerts.alerts[id]?.level]?.repeat_s;
+      if (rep && now - st.last > rep * 1000) { st.last = now; fire(id, r.value?.(S)); }
+    }
+  }
+  if (!S.ignition) for (const id in rs) if (id !== "headlights") { rs[id].active = false; rs[id].spoke = false; rs[id].since = 0; }
+}
+
+// ---------------------------------------------------------------- radar
+const BANDS = {
+  X: { lo: 10.500, hi: 10.550, voice: "x_band", tone: "band_x" },
+  K: { lo: 24.050, hi: 24.250, voice: "k_band", tone: "band_k" },
+  Ka: { lo: 33.400, hi: 36.000, voice: "ka_band", tone: "band_ka" },
+  Laser: { voice: "laser", tone: "band_laser" },
+};
+let dir = "front", strength = 5;
+// every looping beep we ever start lives here, so clear can always kill all of them.
+// radarGen guards the await: a click that lands after "clear" (or a newer band) never starts its loop.
+const radarLoops = new Set();
+let radarGen = 0;
+function stopRadarAudio() { for (const s of radarLoops) { try { s.stop(); } catch {} } radarLoops.clear(); }
+async function setRadar(band) {
+  if (!S.ignition) return;
+  if (S.radar?.band === band) return clearRadar(); // click the live band again = off
+  const b = BANDS[band], gen = ++radarGen;
+  S.radar = { band, dir, strength, base: b.lo ? b.lo + Math.random() * (b.hi - b.lo) : null };
+  stopRadarAudio(); syncRadarUI();
+  const buf = await load(`tones/${b.tone}.wav`);
+  if (gen !== radarGen) return;
+  const src = AC.createBufferSource(); src.buffer = buf; src.loop = true; src.connect(radarBus); src.start();
+  radarLoops.add(src);
+  enqueue({ id: `radar_${band}`, pri: 5, level: "critical", voice: b.voice, t: performance.now(), steps: async (ok) => {
+    await play(await load(`voice/${b.voice}.wav`)); if (!ok()) return;
+    await wait(120); await play(await load(`voice/${dirVoice(S.radar?.dir || dir)}.wav`));
+  } });
+  render();
+}
+// she only has front / side / rear; left and right both say "side", the arrow shows which
+const dirVoice = (d) => (d === "left" || d === "right" ? "side" : d);
+function clearRadar() {
+  radarGen++; stopRadarAudio(); S.radar = null;
+  // drop any band callout still waiting in the queue, and cut her off if she's mid-callout
+  for (let i = queue.length - 1; i >= 0; i--) if (queue[i].id.startsWith("radar_")) queue.splice(i, 1);
+  if (current?.id.startsWith("radar_")) { token++; stopVoice(); current = null; radarBus.gain.setTargetAtTime(1, AC.currentTime, 0.05); setTimeout(pump, 200); }
+  syncRadarUI(); render();
+}
+
+// ---------------------------------------------------------------- ignition
+async function ignition(on) {
+  // iOS only lets speech start from inside a tap, so prime it before the first await
+  if (!CLONE) window.speechSynthesis?.speak(new SpeechSynthesisUtterance(""));
+  if (AC.state !== "running") await AC.resume();
+  if (on) {
+    S.ignition = true; S.startedCold = S.coolant < 160;
+    if (!S.ev && S.rpm < 650) setVal("rpm", 750);
+    S.volts = Math.max(S.volts, S.ev ? 13.8 : 14.2); setVal("volts", S.volts);
+    $("lcd").classList.remove("off");
+    if ($("log").querySelector(".empty")) $("log").innerHTML = "";
+    enqueue({ id: "boot", pri: 9, level: "info", t: 0, steps: async (ok) => { try { await bootSteps(ok); } finally { selfTest(null); } } });
+  } else {
+    clearRadar(); queue.length = 0; token++; stopVoice(); current = null;
+    S.ignition = false; setVal("rpm", 0); setVal("target", 0);
+    enqueue({ id: "shutdown", always: true, pri: 9, level: "info", t: 0, steps: async () => {
+      await play(await load("tones/power_off.wav")); await play(await load("voice/goodbye.wav"));
+      $("lcd").classList.add("off");
+    } });
+  }
+  $("ign").classList.toggle("on", S.ignition);
+  render();
+}
+// power on -> splash -> "self test" notice -> band-by-band test -> ready -> vehicle link -> live
+async function bootSteps(ok) {
+  const t0 = performance.now();
+  selfTest({ phase: "splash", t0, dur: 1800 });
+  await play(await load("tones/boot.wav")); if (!ok()) return;
+  await wait(Math.max(0, 1800 - (performance.now() - t0))); if (!ok()) return;
+  selfTest({ phase: "info" }); await wait(1100); if (!ok()) return;
+  for (const [band, v, tone] of [["X", "x_band", "band_x"], ["K", "k_band", "band_k"], ["Ka", "ka_band", "band_ka"], ["Laser", "laser", "band_laser"]]) {
+    selfTest({ phase: "test", band });
+    // short burst of the real band alert, then the voice call-out
+    await playBurst(await load(`tones/${tone}.wav`), 0.55); if (!ok()) return;
+    await wait(90); await play(await load(`voice/${v}.wav`)); if (!ok()) return;
+    await wait(120);
+  }
+  selfTest({ phase: "ready" }); await wait(150);
+  await play(await load("voice/systems_ready.wav")); if (!ok()) return;
+  await wait(500);
+  selfTest({ phase: "link" });
+  await play(await load("tones/link_up.wav")); await play(await load("voice/obd_connected.wav")); if (!ok()) return;
+  if (S.ev) { await wait(300); await play(await load("voice/ev_ready.wav")); }
+  await wait(400);
+}
+
+// ---------------------------------------------------------------- screen
+let boot = null, shown = null, shownUntil = 0, dispSpeed = 0;
+function selfTest(b) { boot = b; render(); }
+function show(it) { if (it.id.startsWith("radar_") || it.id === "boot" || it.id === "shutdown") return; shown = it; shownUntil = performance.now() + 7000; render(); }
+
+function activeAlert() {
+  // the most severe alert that's still true, else the most recent one-shot for a few seconds
+  let best = null;
+  for (const [id, st] of Object.entries(rs)) if (st.active) {
+    const it = makeItem(id, RULES[id].value?.(S));
+    if (!best || it.pri > best.pri) best = it;
+  }
+  if (shown && performance.now() < shownUntil && (!best || shown.pri >= best.pri)) return shown;
+  return best;
+}
+const UNIT = { battery_low: " V", speed_warning: " mph", range_low: " mi", soc_low: "%", soc_critical: "%", low_fuel: "%", pitch_warning: "°", roll_warning: "°" };
+const fmt = (v, id) => {
+  if (v === undefined) return "";
+  if (/^[PCBU]\d{4}$/.test(v)) return v;
+  if (/^tire_/.test(id)) return `${v} psi`;
+  return `${v}${UNIT[id] ?? "°F"}`;
+};
+
+// screen canvas is scaled up with nearest-neighbour by css so the pixels still show
+const scr = $("scr"), g = scr.getContext("2d");
+const COL = { info: "#8fb8ff", caution: "#ffc23a", warning: "#ff8a1f", critical: "#ff3b30" };
+const BLUE = "#2f72e8", F = "Barlow Semi Condensed";
+await document.fonts.load(`700 20px "${F}"`);
+await document.fonts.load(`600 20px "${F}"`);
+
+function rr(x, y, w, hh, r) { g.beginPath(); g.roundRect(x, y, w, hh, r); }
+function txt(s, x, y, size, color, { w = 600, align = "left", maxW } = {}) {
+  g.font = `${w} ${size}px "${F}"`; g.fillStyle = color; g.textAlign = align; g.textBaseline = "alphabetic";
+  g.fillText(s, x, y, maxW);
+}
+function arrow(cx, cy, d) {
+  g.save(); g.translate(cx, cy); g.rotate({ front: 0, rear: Math.PI, right: Math.PI / 2, left: -Math.PI / 2, side: Math.PI / 2 }[d]);
+  g.fillStyle = "#e8352b"; g.beginPath();
+  g.moveTo(0, -17); g.lineTo(14, -2); g.lineTo(5, -2); g.lineTo(5, 17); g.lineTo(-5, 17); g.lineTo(-5, -2); g.lineTo(-14, -2);
+  g.closePath(); g.fill(); g.restore();
+}
+function wrap(s, maxW, size) {
+  g.font = `700 ${size}px "${F}"`;
+  const words = s.split(" "), lines = [""];
+  for (const w of words) {
+    const t = lines.at(-1) ? `${lines.at(-1)} ${w}` : w;
+    if (g.measureText(t).width > maxW && lines.at(-1)) lines.push(w); else lines[lines.length - 1] = t;
+  }
+  return lines;
+}
+// a row of small label/value cells under an alert headline
+function statRow(cells, x, w, y) {
+  const cw = w / cells.length;
+  g.fillStyle = "#1a1f29"; g.fillRect(x, y - 1, w, 1);
+  cells.forEach(([l, v, c], i) => {
+    const cx = x + i * cw;
+    if (i) { g.fillStyle = "#1a1f29"; g.fillRect(cx - 2, y + 2, 1, 15); }
+    // values sit a few px clear of the box's bottom border (y=66)
+    txt(l, cx, y + 7, 6.5, "#6f7885", { w: 600, maxW: cw - 4 });
+    txt(String(v), cx, Math.min(y + 16, 62), 9.5, c || "#fff", { w: 700, maxW: cw - 4 });
+  });
+}
+// context numbers for an alert: what you'd want to glance at right then
+function stats(id, it) {
+  const f = (v) => `${Math.round(v)}°`, gal = S.fuel / 100 * 16, mpg = S.mpg || 0;
+  const tires = [["FL", Math.round(S.tires[0])], ["FR", Math.round(S.tires[1])], ["RL", Math.round(S.tires[2])], ["RR", Math.round(S.tires[3])]]
+    .map(([l, v]) => [l, v, v < (S.mode === "offroad" ? 15 : 25) ? COL.warning : null]);
+  const T = {
+    engine_overheat: [["COOLANT", f(S.coolant), COL.critical], ["OIL", f(S.oilTemp)], ["LOAD", `${Math.round(S.load * 100)}%`], ["RPM", Math.round(S.rpm)]],
+    coolant_ok: [["COOLANT", f(S.coolant)], ["OIL", f(S.oilTemp)], ["AMB", f(S.ambient)]],
+    engine_cold: [["COOLANT", f(S.coolant), COL.info], ["RPM", Math.round(S.rpm)], ["OIL", f(S.oilTemp)]],
+    oil_temp_high: [["OIL", f(S.oilTemp), COL.warning], ["COOLANT", f(S.coolant)], ["RPM", Math.round(S.rpm)]],
+    trans_temp: [["TRANS", f(S.transTemp), COL.warning], ["GEAR", S.gear || "-"], ["LOAD", `${Math.round(S.load * 100)}%`]],
+    battery_low: [["12V", S.volts.toFixed(1), COL.warning], ["RPM", Math.round(S.rpm)], ["LAMPS", S.lamps ? "ON" : "OFF"]],
+    charging_fault: [["12V", S.volts.toFixed(1), COL.warning], ["RPM", Math.round(S.rpm)], ["LOAD", `${Math.round(S.load * 100)}%`]],
+    low_fuel: [["FUEL", `${Math.round(S.fuel)}%`, COL.caution], ["GAL", gal.toFixed(1)], ["RANGE", `${Math.round(gal * Math.max(mpg, 18))}`], ["MPG", mpg ? Math.round(mpg) : "--"]],
+    fuel_reserve: [["FUEL", `${Math.round(S.fuel)}%`, COL.warning], ["GAL", gal.toFixed(1)], ["RANGE", `${Math.round(gal * Math.max(mpg, 18))}`]],
+    soc_low: [["CHARGE", `${Math.round(S.soc)}%`, COL.caution], ["RANGE", range(S)], ["KW", Math.round(S.kw || 0)]],
+    soc_critical: [["CHARGE", `${Math.round(S.soc)}%`, COL.critical], ["RANGE", range(S)], ["KW", Math.round(S.kw || 0)]],
+    range_low: [["RANGE", range(S), COL.warning], ["CHARGE", `${Math.round(S.soc)}%`], ["MODE", MODES[S.mode].label]],
+    pack_temp_high: [["PACK", f(S.packTemp), COL.warning], ["MOTOR", f(S.motorTemp)], ["KW", Math.round(S.kw || 0)]],
+    pack_temp_low: [["PACK", f(S.packTemp), COL.info], ["AMB", f(S.ambient)], ["REGEN", S.packTemp < 32 ? "LTD" : "OK"]],
+    motor_temp: [["MOTOR", f(S.motorTemp), COL.warning], ["PACK", f(S.packTemp)], ["LOAD", `${Math.round(S.load * 100)}%`]],
+    reduced_power: [["PACK", f(S.packTemp)], ["MOTOR", f(S.motorTemp)], ["CHARGE", `${Math.round(S.soc)}%`]],
+    charging_started: [["CHARGE", `${Math.round(S.soc)}%`], ["KW", Math.abs(S.kw || 0).toFixed(1)], ["RANGE", range(S)]],
+    charging_complete: [["CHARGE", `${Math.round(S.soc)}%`], ["RANGE", range(S)]],
+    speed_warning: [["SPEED", Math.round(S.speed), COL.caution], ["LIMIT", MODES[S.mode].speedLimit], ["MODE", MODES[S.mode].label]],
+    redline: [["RPM", Math.round(S.rpm), COL.warning], ["GEAR", S.gear || "-"], ["SPEED", Math.round(S.speed)]],
+    ice_warning: [["AMB", f(S.ambient), COL.info], ["MODE", MODES[S.mode].label]],
+    pitch_warning: [["PITCH", f(S.pitch), COL.warning], ["ROLL", f(S.roll)], ["RANGE", S.lowRange ? "4LO" : "4HI"]],
+    roll_warning: [["ROLL", f(S.roll), COL.critical], ["PITCH", f(S.pitch)], ["DIFF", S.diffLock ? "LOCK" : "OPEN"]],
+    tire_pressure: tires, tire_fl: tires, tire_fr: tires, tire_rl: tires, tire_rr: tires,
+    tpms_fault: tires.map(([l]) => [l, "--", COL.caution]),
+  };
+  if (T[id]) return T[id];
+
+  const C = COL, spd = ["SPEED", Math.round(S.speed)], mode = ["MODE", MODES[S.mode].label];
+  const rpm = ["RPM", Math.round(S.rpm)], load = ["LOAD", `${Math.round(S.load * 100)}%`];
+  const odo = ["ODO", Math.round(S.odo).toLocaleString()], code = (c) => ["CODE", c || "--", C.warning];
+  const yes = (b, on = "ON", off = "OFF") => (b ? on : off);
+  const mins = (t) => (t ? `${Math.floor((performance.now() - t) / 60000)}:${String(Math.floor(((performance.now() - t) / 1000) % 60)).padStart(2, "0")}` : "--");
+  const MORE = {
+    // body: what's open, and how fast you're going with it open
+    door_open: [spd, ["DOOR", "OPEN", C.caution], ["TRUNK", yes(S.trunk, "OPEN", "SHUT")], ["HOOD", yes(S.hood, "OPEN", "SHUT")]],
+    trunk_open: [spd, ["TRUNK", "OPEN", C.caution], ["DOOR", yes(S.door, "OPEN", "SHUT")]],
+    hood_open: [spd, ["HOOD", "OPEN", C.warning], ["DOOR", yes(S.door, "OPEN", "SHUT")]],
+    seatbelt: [spd, ["DRIVER", "OPEN", C.caution], ["PASS", "OK"]],
+    parking_brake: [spd, ["P-BRAKE", "SET", C.warning], ["GEAR", S.ev ? "D" : S.gear || "-"]],
+    charge_port: [spd, ["PORT", "OPEN", C.caution], ["PLUG", yes(S.plugged, "IN", "OUT")]],
+    turn_signal_on: [spd, ["SIGNAL", mins(S.signalSince)], ["DIST", `${((S.speed * (performance.now() - (S.signalSince || performance.now()))) / 3600000).toFixed(1)} MI`]],
+    high_beams: [spd, ["BEAMS", "HIGH", C.info], ["AMB", f(S.ambient)]],
+    headlights: [["IGN", "OFF"], ["LAMPS", "ON", C.info], ["12V", S.volts.toFixed(1)]],
+    traction_off: [spd, ["TRACTION", "OFF", C.caution], mode],
+    // maintenance: the numbers a service writer would quote you
+    service_due: [odo, ["DUE AT", (Math.ceil(S.odo / 7500) * 7500).toLocaleString()], ["STATUS", "DUE", C.info]],
+    oil_change: [odo, ["OIL LIFE", "5%", C.caution], ["LAST", "7,412 MI"]],
+    air_filter: [odo, ["FILTER", "10%", C.info], ["INTERVAL", "30K"]],
+    cabin_filter: [odo, ["FILTER", "8%", C.info], ["INTERVAL", "20K"]],
+    brake_pads: [["FRONT", "3 MM", C.caution], ["REAR", "5 MM"], ["MIN", "2 MM"]],
+    tire_rotation: [odo, ["LAST", "7,610 MI"], ["INTERVAL", "7,500"]],
+    washer_fluid: [["LEVEL", "LOW", C.info], ["AMB", f(S.ambient)]],
+    key_battery: [["FOB", "2.6 V", C.info], ["CELL", "CR2032"]],
+    software_update: [["CURRENT", "4.2.0"], ["NEW", "4.3.1", C.info], ["SIZE", "1.3 GB"]],
+    bulb_out: [["LAMP", "REAR LEFT", C.caution], ["TYPE", "BRAKE"], ["LAMPS", yes(S.lamps)]],
+    // engine faults: the code plus the operating point it set at
+    check_engine: [["CODES", S.codes.length || 1, C.warning], ["MIL", "ON", C.warning], rpm, load],
+    misfire: [code(it?.value), ["CYL", (it?.value || "P0301").slice(-1), C.critical], rpm, load],
+    running_lean: [code(it?.value), ["STFT", "+18%", C.warning], ["LTFT", "+11%"], rpm],
+    o2_sensor: [code(it?.value), ["B1S1", "0.45 V"], ["COOLANT", f(S.coolant)]],
+    catalyst: [code(it?.value), ["EFF", "71%", C.caution], ["COOLANT", f(S.coolant)]],
+    evap_leak: [code(it?.value), ["LEAK", "LARGE", C.caution], ["FUEL", `${Math.round(S.fuel)}%`]],
+    knock: [code(it?.value), ["RETARD", "-6°", C.warning], rpm, load],
+    fuel_pressure: [code(it?.value), ["RAIL", "380 PSI", C.warning], ["SPEC", "2000"], rpm],
+    boost_high: [code(it?.value), ["BOOST", "24 PSI", C.warning], ["LIMIT", "19"], rpm],
+    boost_low: [code(it?.value), ["BOOST", "6 PSI", C.caution], ["TARGET", "17"], rpm],
+    throttle_fault: [code(it?.value), ["TPS", "MISMATCH", C.critical], ["RPM LIM", "1500"]],
+    maf_fault: [code(it?.value), ["MAF", "2.1 G/S", C.caution], rpm, load],
+    crank_sensor: [code(it?.value), ["SIGNAL", "LOST", C.warning], rpm],
+    trans_slip: [code(it?.value), ["GEAR", S.gear || "-", C.warning], ["SLIP", "240 RPM"], ["TRANS", f(S.transTemp)]],
+    oil_pressure: [["OIL PSI", "8", C.critical], ["MIN", "15"], rpm, ["OIL", f(S.oilTemp)]],
+    coolant_level: [["LEVEL", "LOW", C.warning], ["COOLANT", f(S.coolant)], load],
+    limp_mode: [["RPM LIM", "3000", C.critical], ["SPEED LIM", "45"], ["CODES", S.codes.length]],
+    // ev faults
+    hv_fault: [["PACK", "398 V", C.critical], ["CONTACTOR", "OPEN", C.critical], ["CHARGE", `${Math.round(S.soc)}%`]],
+    isolation_fault: [["ISO", "82 kΩ", C.critical], ["MIN", "500 kΩ"], ["PACK", "398 V"]],
+    inverter_fault: [["INVERTER", "FAULT", C.critical], ["MOTOR", f(S.motorTemp)], ["KW", Math.round(S.kw || 0)]],
+    cell_imbalance: [["DELTA", "68 MV", C.warning], ["MIN", "3.61 V"], ["MAX", "3.68 V"]],
+    thermal_fault: [["PACK", f(S.packTemp), C.warning], ["MOTOR", f(S.motorTemp)], ["COOLANT PUMP", "FAULT", C.warning]],
+    charge_fault: [["CHARGE", `${Math.round(S.soc)}%`], ["KW", "0.0", C.warning], ["PLUG", yes(S.plugged, "IN", "OUT")]],
+    regen_limited: [["CHARGE", `${Math.round(S.soc)}%`], ["PACK", f(S.packTemp)], ["REGEN", "LTD", C.caution]],
+    // chassis / adas
+    brake_system: [spd, ["BRAKES", "FAULT", C.critical], ["ABS", "OFF", C.warning]],
+    brake_fluid: [spd, ["FLUID", "LOW", C.critical], ["PADS", "3 MM"]],
+    abs_fault: [spd, ["ABS", "OFF", C.warning], ["TRACTION", "LTD"]],
+    steering_fault: [spd, ["ASSIST", "REDUCED", C.warning], ["12V", S.volts.toFixed(1)]],
+    airbag_fault: [["SRS", "FAULT", C.warning], ["SEAT", "DRIVER"]],
+    radar_blocked: [["ACC", "OFF", C.caution], ["AEB", "LTD", C.caution], ["AMB", f(S.ambient)]],
+    camera_blocked: [["LKA", "OFF", C.caution], ["SIGN READ", "OFF"], ["AMB", f(S.ambient)]],
+    lane_keep_off: [spd, ["LKA", "OFF", C.caution], ["CAMERA", "OK"]],
+    park_sensor: [["SENSOR", "REAR 2", C.info], ["PDC", "LTD"]],
+    // driving context
+    speed_camera: [spd, ["LIMIT", 45], ["DIST", "0.3 MI"]],
+    red_light: [spd, ["DIST", "0.2 MI"], ["TYPE", "FIXED"]],
+    low_range: [["RANGE", "4LO", C.info], ["PITCH", f(S.pitch)], ["ROLL", f(S.roll)]],
+    diff_lock: [["REAR", "LOCKED", C.info], spd, ["RANGE", S.lowRange ? "4LO" : "4HI"]],
+    hill_descent: [["HDC", "ACTIVE", C.info], ["SET", "4 MPH"], ["PITCH", f(S.pitch)]],
+    trailer_connected: [["TRAILER", "YES", C.info], ["BRAKE", "OK"], ["LIGHTS", "OK"]],
+    trailer_disconnected: [["TRAILER", "NO", C.caution], spd],
+    trailer_sway: [spd, ["SWAY", "±0.4 G", C.critical], load],
+    trailer_brake: [["GAIN", "0.0", C.warning], ["BRAKE", "FAULT", C.warning], spd],
+    // system
+    new_code: [code(it?.value), ["STORED", S.codes.length], ["MIL", "ON", C.warning]],
+    codes_cleared: [["CODES", "0"], ["MIL", "OFF"], ["READINESS", "INCOMPL"]],
+    obd_connected: [["BUS", S.ev ? "CAN-FD" : "ISO 15765"], ["PIDS", S.ev ? 62 : 48], ["LINK", "OK", "#3fbf4a"]],
+    obd_lost: [["BUS", "SILENT", C.warning], ["LAST", "0:02"], ["RETRY", "AUTO"]],
+    sensor_error: [["SENSOR", "AMB TEMP", C.caution], ["VALUE", "-40°"], ["STATUS", "IGNORED"]],
+    all_clear: [["CODES", S.codes.length], ["LINK", "OK", "#3fbf4a"], ["12V", S.volts.toFixed(1)]],
+  };
+  if (MORE[id]) return MORE[id];
+  if (id.startsWith("mode_")) {
+    const m = MODES[id.slice(5)] || MODES.road;
+    return [["MODE", m.label, C.info], ["LIMIT", m.speedLimit], ["TRACTION", m.tractionQuiet ? "SPORT" : "ON"], ["DRIVE", S.ev ? "EV" : "GAS"]];
+  }
+  return [spd, mode]; // every notification gets at least some context
+}
+const BARC = ["#3fbf4a", "#3fbf4a", "#c7d63a", "#c7d63a", "#f08c25", "#f08c25", "#e5352b", "#e5352b"];
+
+// layout is authored in 200x78 units; drawn at 3x so text stays readable on a big screen
+// pixel mode: fixed 600x234 blown up with hard pixels. smooth mode: canvas matches the real display size.
+let PX = 3, pixelMode = true;
+function sizeScreen() {
+  const w = pixelMode ? 600 : Math.round(scr.clientWidth * (devicePixelRatio || 1));
+  if (!w) return;
+  if (scr.width !== w) { scr.width = w; scr.height = Math.round(w * 78 / 200); }
+  PX = w / 200;
+  render();
+}
+new ResizeObserver(() => !pixelMode && sizeScreen()).observe(scr);
+function render() {
+  g.setTransform(PX, 0, 0, PX, 0, 0);
+  g.fillStyle = "#03050a"; g.fillRect(0, 0, 200, 78);
+  syncBadges();
+  if (!S.ignition && !boot && $("lcd").classList.contains("off")) return;
+  const H = 66;
+
+  if (boot?.phase === "splash") {
+    const p = Math.min(1, (performance.now() - boot.t0) / boot.dur);
+    txt("DETECTOR", 100, 37, 24, "#fff", { w: 700, align: "center" });
+    txt(S.ev ? "SIM   V1.0   EV" : "SIM   V1.0", 100, 49, 9, "#6f7885", { align: "center" });
+    g.strokeStyle = BLUE; g.lineWidth = 1; g.strokeRect(55.5, 58.5, 89, 5);
+    g.fillStyle = BLUE; g.fillRect(57, 60, Math.round(86 * p), 2);
+    return;
+  }
+
+  const r = boot ? null : S.radar, a = boot ? null : activeAlert();
+  const view = boot ? "boot" : r ? "radar" : a && !(S.plugged && a.level === "info") ? "veh" : S.ev && S.plugged ? "charge" : a ? "veh" : "idle";
+  const strip = a && view !== "veh" ? a : null;
+
+  // speed box
+  g.lineWidth = 2; g.strokeStyle = BLUE;
+  rr(4, 4, 56, H - 4, 4); g.stroke();
+  g.save(); rr(4, 4, 56, 13, [4, 4, 0, 0]); g.fillStyle = BLUE; g.fill(); g.restore();
+  txt("Speed", 9, 14.5, 11, "#fff");
+  txt(boot ? "--" : S.ignition ? String(Math.round(dispSpeed)) : "", 32, 47, 27, boot ? "#59616d" : "#fff", { align: "center" });
+  txt("mph", 32, 59, 10, "#fff", { align: "center" });
+
+  // main box
+  const border = view === "veh" ? COL[a.level] : BLUE;
+  g.strokeStyle = border; rr(65, 4, 131, H - 4, 4); g.stroke();
+
+  if (view === "radar") {
+    arrow(88, 34, r.dir);
+    txt(r.band, 108, 30, r.band === "Laser" ? 17 : 19, "#ff3b30", { w: 700 });
+    if (r.base) {
+      const f = (r.base + (r.jf || 0)).toFixed(3);
+      txt(f, 108, 46, 16, "#fff");
+      g.font = `600 16px "${F}"`; const fw = g.measureText(f).width;
+      txt("GHz", 110 + fw, 46, 10, "#fff");
+    } else txt("INCOMING", 108, 46, 13, "#fff");
+    const n = Math.max(1, Math.min(8, r.strength + (r.jn || 0)));
+    for (let i = 0; i < 8; i++) { g.fillStyle = i < n ? BARC[i] : "#151a22"; g.fillRect(108 + i * 10.5, 52, 8.5, 3); }
+  } else if (view === "veh") {
+    // corner value tracks live data while the condition is still on screen
+    const live = RULES[a.id]?.value ? RULES[a.id].value(S) : a.value;
+    const st = stats(a.id, a), v = /^[PCBU]\d{4}$/.test(live) ? "" : fmt(live, a.id);
+    txt(a.level.toUpperCase(), 72, 15, 8, COL[a.level], { w: 700 });
+    if (v) txt(v, 190, 15, 9, "#dfe6f2", { align: "right" });
+    if (st) {
+      // headline on one line, live numbers underneath
+      const msg = (LABEL[a.voice] || a.id).toUpperCase();
+      g.font = `700 13px "${F}"`;
+      const size = g.measureText(msg).width > 118 ? 10.5 : 13;
+      txt(msg, 72, 31, size, "#fff", { w: 700, maxW: 118 });
+      statRow(st, 72, 118, 40);
+    } else {
+      const lines = wrap((LABEL[a.voice] || a.id).toUpperCase(), 118, 14).slice(0, 2);
+      lines.forEach((l, i) => txt(l, 72, 34 + i * 14, 14, "#fff", { w: 700, maxW: 118 }));
+    }
+  } else if (view === "charge") {
+    // plugged in: charging dashboard
+    const pct = S.soc, kw = Math.abs(S.kw || 0), full = pct >= 99.9;
+    txt(full ? "CHARGE COMPLETE" : "CHARGING", 72, 15, 8, "#3fbf4a", { w: 700 });
+    txt(`${Math.floor(pct)}%`, 72, 35, 19, "#fff", { w: 700 });
+    txt(`${range(S)} MI`, 190, 35, 11, "#cfd6e2", { align: "right" });
+    g.fillStyle = "#151a22"; g.fillRect(72, 39, 118, 4);
+    g.fillStyle = pct < 20 ? COL.caution : "#3fbf4a"; g.fillRect(72, 39, Math.round(118 * pct / 100), 4);
+    g.fillStyle = "#59616d"; g.fillRect(72 + Math.round(118 * 0.8), 38, 1, 6); // 80% marker
+    const eta = (to) => { if (kw < 0.1 || pct >= to) return "--"; const hrs = ((to - pct) / 100) * 82 / kw; return `${Math.floor(hrs)}:${String(Math.round((hrs % 1) * 60)).padStart(2, "0")}`; };
+    statRow([["KW", kw.toFixed(1)], ["MI/H", Math.round(kw * 3.1)], ["TO 80%", eta(80)], ["FULL", eta(100)]], 72, 118, 47);
+  } else if (view === "boot") {
+    const OK = "#3fbf4a";
+    if (boot.phase === "info") {
+      txt("INFO", 72, 17, 9, COL.info, { w: 700 });
+      txt("SELF TEST", 72, 35, 17, "#fff", { w: 700 });
+      txt("RUNNING DIAGNOSTICS", 72, 50, 9, "#8a93a0");
+    } else if (boot.phase === "test") {
+      arrow(88, 34, "front");
+      txt(boot.band, 108, 30, boot.band === "Laser" ? 17 : 19, "#ff3b30", { w: 700 });
+      txt("TEST", 108, 46, 15, "#fff");
+      for (let i = 0; i < 8; i++) { g.fillStyle = BARC[i]; g.fillRect(108 + i * 10.5, 52, 8.5, 3); }
+    } else if (boot.phase === "ready") {
+      txt("SYSTEMS READY", 130, 33, 15, "#fff", { w: 700, align: "center" });
+      txt("X  K  KA  LASER  OK", 130, 47, 9, OK, { align: "center" });
+    } else if (boot.phase === "link") {
+      txt("VEHICLE LINK", 130, 33, 15, "#fff", { w: 700, align: "center" });
+      txt(S.ev ? "EV BUS CONNECTED" : "OBD-II CONNECTED", 130, 47, 9, OK, { align: "center" });
+    }
+  } else if (S.mode === "offroad") {
+    // off-road idle: attitude readout instead of "scanning"
+    txt("PITCH", 92, 22, 9, "#8a93a0", { align: "center" }); txt("ROLL", 160, 22, 9, "#8a93a0", { align: "center" });
+    const pc = Math.abs(S.pitch) >= 25 ? COL.warning : "#fff", rc = Math.abs(S.roll) >= 30 ? COL.critical : "#fff";
+    txt(`${Math.round(S.pitch)}°`, 92, 44, 20, pc, { w: 700, align: "center" });
+    txt(`${Math.round(S.roll)}°`, 160, 44, 20, rc, { w: 700, align: "center" });
+    txt(S.lowRange ? "4LO" : "4HI", 92, 58, 9, "#6f7885", { align: "center" });
+    txt(S.diffLock ? "LOCKED" : "OPEN", 160, 58, 9, "#6f7885", { align: "center" });
+  } else {
+    txt("SCANNING", 130, 31, 13, "#cfd6e2", { w: 700, align: "center" });
+    const line = S.ev
+      ? `${Math.round(S.soc)}%   ${range(S)} MI   ${Math.round(S.packTemp)}°F`
+      : `${Math.round(S.coolant)}°F   ${S.volts.toFixed(1)}V   ${Math.round(S.fuel)}%`;
+    txt(line, 130, 46, 10, "#6f7885", { align: "center" });
+    if (S.plugged) txt("CHARGING", 130, 58, 9, "#3fbf4a", { align: "center" });
+  }
+
+  // status strip: worst vehicle condition (even while radar owns the main box), mode on the right
+  const sc = boot ? COL.info : strip ? COL[strip.level] : "#59616d";
+  g.fillStyle = sc; g.beginPath(); g.arc(8, 72.5, 2, 0, Math.PI * 2); g.fill();
+  const st = boot ? "SELF TEST IN PROGRESS" : strip ? `${LABEL[strip.voice] || strip.id}  ${fmt(strip.value, strip.id)}` : S.codes.length ? `STORED ${S.codes.join(" ")}` : "ALL SYSTEMS NOMINAL";
+  txt(st.toUpperCase(), 14, 76, 8.5, sc, { maxW: 140 });
+  if (!boot) txt(MODES[S.mode].label, 195, 76, 8.5, "#8a93a0", { align: "right" });
+}
+
+// ---------------------------------------------------------------- log
+const LV = { info: "Info", caution: "Caution", warning: "Warning", critical: "Critical" };
+function log(it) {
+  const t = new Date().toLocaleTimeString([], { hour12: false });
+  const msg = it.id === "boot" ? "Self test" : it.id === "shutdown" ? "Shutdown" : LABEL[it.voice] || it.id;
+  const val = it.value !== undefined && it.readout ? fmt(it.value, it.id) : "";
+  $("log").prepend(h(`<div class="r"><span class="t">${t}</span><span class="lv" style="color:var(--${it.level})"><i></i>${LV[it.level]}</span><span>${msg}</span><span class="v">${val}</span></div>`));
+}
+$("logclear").onclick = () => { $("log").innerHTML = ""; };
+
+// ---------------------------------------------------------------- toolbar
+const DRIVES = [["gas", "fuel", "Gas"], ["ev", "zap", "Electric"]];
+for (const [k, ic, l] of DRIVES) {
+  const b = h(`<button data-k="${k}"><i data-lucide="${ic}"></i>${l}</button>`);
+  b.onclick = () => setDrive(k === "ev");
+  $("drivetrain").append(b);
+}
+const MODE_ICON = { road: "route", eco: "leaf", sport: "gauge", offroad: "mountain", snow: "snowflake", tow: "caravan" };
+for (const [k, m] of Object.entries(MODES)) {
+  const b = h(`<button class="icon" data-k="${k}" data-tip="${m.label[0] + m.label.slice(1).toLowerCase()} mode"><i data-lucide="${MODE_ICON[k]}"></i></button>`);
+  b.onclick = () => setMode(k);
+  $("modes").append(b);
+}
+function setDrive(ev) {
+  if (S.ev === ev) return;
+  S.ev = ev;
+  if (ev) { setVal("rpm", 0); S.plugged = false; } else if (S.ignition) setVal("rpm", 750);
+  syncAll();
+}
+function setMode(k) {
+  if (S.mode === k) return;
+  S.mode = k;
+  // leaving a mode drops its equipment so it can't keep nagging
+  if (k !== "offroad") { S.lowRange = S.diffLock = S.hillDescent = false; S.pitch = S.roll = 0; }
+  if (k !== "tow" && S.trailer) { S.trailer = S.sway = false; }
+  event(`mode_${k}`);
+  syncAll();
+}
+function syncBadges() {
+  const b = [[S.ev ? "zap" : "fuel", S.ev ? "Electric" : "Gas"], [MODE_ICON[S.mode], MODES[S.mode].label]];
+  if (S.trailer) b.push(["caravan", "Trailer"]);
+  if (S.plugged) b.push(["plug-zap", "Charging"]);
+  const html = b.map(([i, l]) => `<span class="badge"><i data-lucide="${i}"></i>${l}</span>`).join("");
+  if ($("badges").dataset.h !== html) { $("badges").dataset.h = html; $("badges").innerHTML = html; icons(); }
+}
+
+// ---------------------------------------------------------------- telemetry
+// [key, label, icon, min, max, step, unit, drivetrain filter, mode filter]
+const TELEMETRY = [
+  ["target", "Speed", "gauge", 0, 200, 1, " mph"],
+  ["rpm", "Engine speed", "activity", 0, 7500, 50, "", "gas"],
+  ["coolant", "Coolant", "thermometer", 40, 260, 1, "°F", "gas"],
+  ["oilTemp", "Oil temp", "droplet", 40, 300, 1, "°F", "gas"],
+  ["transTemp", "Trans temp", "cog", 40, 300, 1, "°F", "gas"],
+  ["fuel", "Fuel", "fuel", 0, 100, 1, "%", "gas"],
+  ["soc", "Charge", "battery-medium", 0, 100, 1, "%", "ev"],
+  ["range", "Range", "map-pin", 0, 400, 1, " mi", "ev", null, true],
+  ["packTemp", "Pack temp", "thermometer", -10, 160, 1, "°F", "ev"],
+  ["motorTemp", "Motor temp", "cpu", 40, 360, 1, "°F", "ev"],
+  ["volts", "12V battery", "battery", 10, 15.5, 0.1, " V"],
+  ["ambient", "Ambient", "cloud-sun", -20, 110, 1, "°F"],
+  ["pitch", "Pitch", "move-vertical", -45, 45, 1, "°", null, "offroad"],
+  ["roll", "Roll", "rotate-ccw", -45, 45, 1, "°", null, "offroad"],
+];
+const rows = {};
+// values the model drives. touching one by hand pins it (lock icon) until you unpin it.
+const SIMULATED = new Set(["rpm", "coolant", "oilTemp", "transTemp", "fuel", "soc", "packTemp", "motorTemp", "volts"]);
+const pinned = new Set();
+for (const [k, l, ic, min, max, step, unit, dt, md, ro] of TELEMETRY) {
+  const extra = k === "target"
+    ? `<button class="pin wander on" data-tip="Natural speed variation"><i data-lucide="activity"></i></button>`
+    : `<button class="pin" ${SIMULATED.has(k) ? "" : "disabled"} data-tip="Pin value"><i data-lucide="lock"></i></button>`;
+  const row = h(`<div class="prop${ro ? " ro" : ""}"><i data-lucide="${ic}"></i><label>${l}</label><input type="range" min="${min}" max="${max}" step="${step}" ${ro ? "disabled" : ""}><span class="val"></span>${extra}</div>`);
+  const inp = row.querySelector("input"), out = row.querySelector(".val"), pin = row.querySelector(".pin");
+  const get = () => (k === "range" ? range(S) : S[k]);
+  // speed shows the actual speed next to the driver's target
+  const shown = () => (k === "target" ? S.speed : get());
+  const upd = () => { out.textContent = `${step < 1 ? (+shown()).toFixed(1) : Math.round(shown())}${unit}`; };
+  if (k === "target") {
+    pin.onclick = () => { wander = !wander; pin.classList.toggle("on", wander); };
+    row.sync = () => { if (document.activeElement !== inp) inp.value = get(); upd(); };
+    inp.addEventListener("input", () => { S[k] = +inp.value; upd(); render(); });
+    scrub(out, () => S[k], (v) => { S[k] = Math.min(max, Math.max(min, v)); row.sync(); render(); }, step);
+    rows[k] = row; $("telemetry").append(row);
+    continue;
+  }
+  const touch = () => { if (SIMULATED.has(k) && auto) pinned.add(k); row.sync(); };
+  row.sync = () => {
+    if (document.activeElement !== inp) inp.value = get();
+    upd(); pin.classList.toggle("on", pinned.has(k));
+    row.hidden = (dt && dt !== drive()) || (md && md !== S.mode);
+  };
+  inp.addEventListener("input", () => { S[k] = +inp.value; touch(); render(); });
+  pin.onclick = () => { pinned.has(k) ? pinned.delete(k) : pinned.add(k); row.sync(); };
+  if (!ro) scrub(out, () => S[k], (v) => { S[k] = Math.min(max, Math.max(min, v)); touch(); render(); }, step);
+  rows[k] = row; $("telemetry").append(row);
+}
+function setVal(k, v) { S[k] = v; rows[k]?.sync(); }
+
+// ---------------------------------------------------------------- vehicle model
+// crude but connected: speed -> gear/rpm -> load -> temps, fuel, battery. every value relaxes
+// toward a target with its own time constant, so things warm up, cool down and lag like a real car.
+let auto = true, timeScale = 1, wander = true, drift = 0;
+const GEARS = [3.6, 2.2, 1.5, 1.1, 0.85, 0.68], SHIFT = [16, 29, 43, 57, 72];
+const relax = (k, target, tau, dt) => { if (!pinned.has(k)) S[k] += (target - S[k]) * (1 - Math.exp(-dt / tau)); };
+function physics(dtReal) {
+  const dt = dtReal * timeScale;
+  // vehicle speed chases the driver's target: ~7 mph/s accel, ~12 mph/s braking (real time, not scaled)
+  // drivers don't hold a number: slow mean-reverting drift around the set speed (about ±3 mph)
+  drift += -drift * 0.04 + (Math.random() - 0.5) * 1.4;
+  drift = Math.max(-4, Math.min(4, drift));
+  const want = S.ignition ? Math.max(0, S.target + (wander && S.target > 5 ? drift * Math.min(1, S.target / 30) : 0)) : 0;
+  // how hard it can pull at this speed comes from the dynamics curve; trailer and eco blunt it, sport sharpens it
+  const pull = accelAt(S.speed) * (S.trailer ? 0.55 : 1) * (S.mode === "eco" ? 0.75 : S.mode === "sport" ? 1.15 : 1);
+  const dv = want - S.speed, accel = Math.max(-brakeRate, Math.min(pull, dv / Math.max(dtReal, 1e-3))) * dtReal;
+  S.speed = auto ? Math.max(0, S.speed + accel) : want;
+  S.odo += (S.speed * dt) / 3600;
+  if (!auto) return;
+  const accelRate = accel / dtReal; // mph/s, + speeding up, - slowing
+  const m = S.mode, tow = S.trailer ? 1 : 0;
+  // load: aero + rolling + acceleration + trailer + low range crawl
+  S.load = Math.min(1, Math.max(0, 0.08 + (S.speed / 120) ** 2 * 0.55 + Math.max(0, accelRate) * 0.06 + tow * 0.25 + (S.lowRange ? 0.15 : 0) + (m === "sport" ? 0.05 : 0)));
+  const amb = S.ambient;
+
+  if (!S.ev) {
+    // gas: gear from speed (sport holds gears longer, eco shifts early), rpm from gear
+    const shiftBias = m === "sport" ? 1.3 : m === "eco" ? 0.85 : m === "tow" ? 1.15 : 1;
+    let gear = SHIFT.filter((v) => S.speed > v * shiftBias).length;
+    if (S.lowRange) gear = Math.min(gear, 1);
+    S.gear = gear + 1;
+    const ratio = GEARS[gear] * (S.lowRange ? 2.7 : 1);
+    const run = S.ignition;
+    const rpmT = !run ? 0 : S.speed < 2 ? 750 : Math.max(850, S.speed * ratio * 31 + Math.max(0, accelRate) * 120);
+    if (!pinned.has("rpm")) S.rpm += (Math.min(7400, rpmT) - S.rpm) * 0.35;
+    const heat = S.rpm / 7000;
+    // coolant holds at the thermostat once warm; hard driving / heat / towing pushes it up
+    const coolT = run ? 195 + S.load * 18 + Math.max(0, amb - 85) * 0.35 + tow * 8 : amb;
+    relax("coolant", coolT, run ? 160 - heat * 90 : 900, dt);
+    relax("oilTemp", run ? S.coolant + 12 + S.load * 45 : amb, run ? 260 : 1200, dt);
+    relax("transTemp", run ? 150 + S.load * 85 + tow * 45 + (S.lowRange ? 25 : 0) : amb, run ? 300 : 1400, dt);
+    // fuel: 16 gal tank. gal/h ~ idle 0.3 + load-based burn
+    const gph = 0.3 + S.load * 7;
+    S.mpg = run && S.speed > 3 ? S.speed / gph : 0;
+    if (run && !pinned.has("fuel")) S.fuel = Math.max(0, S.fuel - (gph / 3600) * dt / 16 * 100);
+    relax("volts", run ? 14.3 - S.load * 0.25 - (S.lamps ? 0.1 : 0) : 12.6, 3, dtReal);
+  } else {
+    // ev: 82 kWh pack. power from load, regen when slowing, charging when plugged
+    const run = S.ignition;
+    S.rpm = 0; S.gear = 0;
+    let kw = run ? 0.6 + S.load * 95 : 0;
+    if (accelRate < -0.5 && S.speed > 5 && !(S.soc > 95 || S.packTemp < 32)) kw = -Math.min(60, -accelRate * 9);
+    // level 2 charging: 11 kW to 80%, then tapers
+    if (S.plugged) kw = S.soc >= 99.9 ? 0 : -(S.soc < 80 ? 11 : Math.max(1.5, 11 * (100 - S.soc) / 20));
+    S.kw = kw;
+    if (!pinned.has("soc")) S.soc = Math.min(100, Math.max(0, S.soc - (kw * dt / 3600) / 82 * 100));
+    relax("packTemp", (run || S.plugged ? 72 + Math.abs(kw) * 0.35 : amb) + (amb - 72) * 0.25, 600, dt);
+    relax("motorTemp", run ? 105 + S.load * 190 + S.speed * 0.4 : amb, run ? 140 : 900, dt);
+    relax("volts", run ? 13.9 : 12.6, 3, dtReal);
+  }
+}
+
+// drag a value field sideways to change it, like every pro app
+function scrub(el, get, set, step = 1) {
+  el.addEventListener("pointerdown", (e) => {
+    const x0 = e.clientX, v0 = get(); el.setPointerCapture(e.pointerId);
+    const move = (ev) => set(Math.round((v0 + ((ev.clientX - x0) / 4) * step) / step) * step);
+    const up = () => { el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); };
+    el.addEventListener("pointermove", move); el.addEventListener("pointerup", up);
+  });
+}
+
+// ---------------------------------------------------------------- tires
+const TIRE = ["FL", "FR", "RL", "RR"], tireEls = [];
+const car = h(`<div class="car"></div>`);
+TIRE.forEach((n, i) => {
+  const el = h(`<div class="tire${i % 2 ? " r" : ""}"><small>${n}</small><span class="val"></span></div>`);
+  el.style.gridColumn = i % 2 ? 3 : 1; el.style.gridRow = i < 2 ? 1 : 2;
+  const v = el.querySelector(".val");
+  scrub(v, () => S.tires[i], (x) => { S.tires[i] = Math.min(60, Math.max(0, x)); syncTires(); render(); });
+  tireEls.push(v); $("tires").append(el);
+});
+$("tires").append(car);
+function syncTires() {
+  const floor = S.mode === "offroad" ? 15 : 25;
+  tireEls.forEach((v, i) => { v.textContent = Math.round(S.tires[i]); v.classList.toggle("low", S.tires[i] < floor); });
+}
+
+// ---------------------------------------------------------------- radar ui
+for (const b of Object.keys(BANDS)) {
+  const el = h(`<button class="band" data-b="${b}">${b}</button>`);
+  el.onclick = () => setRadar(b); $("bands").append(el);
+}
+const PAD = [null, ["front", "arrow-up"], null, ["left", "arrow-left"], "clear", ["right", "arrow-right"], null, ["rear", "arrow-down"], null];
+for (const p of PAD) {
+  if (!p) { $("pad").append(h(`<span></span>`)); continue; }
+  if (p === "clear") { const c = h(`<button class="mid" data-tip="Clear"><i data-lucide="x"></i></button>`); c.onclick = clearRadar; $("pad").append(c); continue; }
+  const el = h(`<button data-d="${p[0]}" data-tip="${p[0][0].toUpperCase() + p[0].slice(1)}"><i data-lucide="${p[1]}"></i></button>`);
+  el.onclick = () => { dir = p[0]; if (S.radar) S.radar.dir = dir; syncRadarUI(); render(); };
+  $("pad").append(el);
+}
+for (let i = 1; i <= 8; i++) {
+  const seg = h(`<i></i>`);
+  seg.onclick = () => { strength = i; if (S.radar) S.radar.strength = i; syncRadarUI(); };
+  $("meter").append(seg);
+}
+$("camera").onclick = () => event("speed_camera");
+$("redlight").onclick = () => event("red_light");
+function syncRadarUI() {
+  for (const el of $("bands").children) el.classList.toggle("on", el.dataset.b === S.radar?.band);
+  for (const el of $("pad").querySelectorAll("[data-d]")) el.classList.toggle("on", el.dataset.d === dir);
+  [...$("meter").children].forEach((s, i) => s.classList.toggle("on", i < strength));
+  $("radarAside").textContent = S.radar ? `${S.radar.band} · ${S.radar.dir}` : "idle";
+}
+
+// ---------------------------------------------------------------- body & controls
+// [key, label, icon, drivetrain, mode, event-on, event-off]
+const BODY = [
+  ["door", "Door", "door-open"], ["trunk", "Trunk", "package-open"], ["hood", "Hood", "car-front"], ["belt", "Belt", "shield-check"],
+  ["pbrake", "P-brake", "circle-parking"], ["signal", "Signal", "move-horizontal"], ["lamps", "Lamps", "lightbulb"], ["highbeam", "High beam", "sun"],
+  ["port", "Port", "plug", "ev"], ["plugged", "Plug in", "plug-zap", "ev", null, "charging_started"],
+  ["trailer", "Trailer", "caravan", null, "tow", "trailer_connected", "trailer_disconnected"], ["sway", "Sway", "waves", null, "tow"],
+  ["lowRange", "Low range", "mountain", null, "offroad", "low_range"], ["diffLock", "Diff lock", "lock", null, "offroad", "diff_lock"],
+  ["hillDescent", "Descent", "trending-down", null, "offroad", "hill_descent"],
+];
+const bodyEls = {};
+for (const [k, l, ic, dt, md, on, off] of BODY) {
+  const el = h(`<button class="tile" data-tip="${l}"><i data-lucide="${ic}"></i><span>${l}</span></button>`);
+  el.onclick = () => {
+    S[k] = !S[k];
+    if (k === "signal") S.signalSince = S.signal ? performance.now() : null;
+    if (S[k] && on) event(on); else if (!S[k] && off) event(off);
+    if (k === "trailer" && !S.trailer) S.sway = false;
+    syncAll();
+  };
+  el.sync = () => { el.classList.toggle("on", !!S[k]); el.hidden = (dt && dt !== drive()) || (md && md !== S.mode); };
+  bodyEls[k] = el; $("body").append(el);
+}
+
+// ---------------------------------------------------------------- faults
+// [id, dtc?, drivetrain?, mode?]. dtc faults speak the fault, then read the code
+const FAULT_GROUPS = [
+  ["Engine", "gas", [
+    ["check_engine"], ["misfire", "P0301"], ["running_lean", "P0171"], ["knock", "P0325"], ["o2_sensor", "P0135"], ["catalyst", "P0420"],
+    ["evap_leak", "P0455"], ["fuel_pressure", "P0087"], ["boost_high", "P0234"], ["boost_low", "P0299"], ["throttle_fault", "P2135"],
+    ["maf_fault", "P0101"], ["crank_sensor", "P0335"], ["oil_pressure"], ["coolant_level"], ["limp_mode"],
+  ]],
+  ["Transmission", "gas", [["trans_slip", "P0730"], ["trans_temp"]]],
+  ["High voltage", "ev", [
+    ["hv_fault"], ["isolation_fault"], ["inverter_fault"], ["cell_imbalance"], ["thermal_fault"], ["charge_fault"], ["reduced_power"], ["regen_limited"],
+  ]],
+  ["Chassis", null, [["brake_system"], ["brake_fluid"], ["abs_fault"], ["steering_fault"], ["airbag_fault"], ["tpms_fault"], ["trailer_brake", null, "tow"]]],
+  ["Driver assist", null, [["radar_blocked"], ["camera_blocked"], ["lane_keep_off"], ["park_sensor"]]],
+];
+const faultEls = [];
+for (const [title, dt, list] of FAULT_GROUPS) {
+  const wrap = h(`<div style="display:grid; gap:6px"><div class="sub">${title}</div><div class="chips"></div></div>`);
+  for (const [id, code, md] of list) {
+    const lvl = alerts.alerts[id]?.level || "warning";
+    const el = h(`<button class="chip" style="--c:var(--${lvl})"><i class="d"></i>${LABEL[id] || id}</button>`);
+    if (code) el.dataset.tip = code;
+    el.onclick = () => {
+      if (!S.ignition) return;
+      if (!code) return event(id);
+      if (!S.codes.includes(code)) S.codes.push(code);
+      const it = makeItem(id, code); it.readout = ["code", "{value}"];
+      if (performance.now() - (lastEvent[id] ?? -1e9) > EVENT_COOLDOWN) { lastEvent[id] = performance.now(); enqueue(it); }
+      render();
+    };
+    el.sync = () => { el.hidden = !!md && md !== S.mode; };
+    faultEls.push(el); wrap.querySelector(".chips").append(el);
+  }
+  wrap.sync = () => { wrap.hidden = !!dt && dt !== drive(); };
+  faultEls.push(wrap); $("faults").append(wrap);
+}
+
+// ---------------------------------------------------------------- flags + diagnostics
+const flagEls = [];
+for (const k of Object.keys(S.flags)) {
+  const r = RULES[k];
+  const el = h(`<button class="chip">${LABEL[k] || k}</button>`);
+  el.onclick = () => { S.flags[k] = !S.flags[k]; el.classList.toggle("on", S.flags[k]); };
+  el.sync = () => { el.hidden = !!r?.only && r.only !== drive(); };
+  flagEls.push(el); $("flags").append(el);
+}
+const SYS = [
+  ["Read codes", "scan-line", () => S.codes.length ? S.codes.forEach((c) => { const it = makeItem("new_code", c); it.id = `code_${c}`; enqueue(it); }) : event("all_clear")],
+  ["Clear codes", "eraser", () => { S.codes = []; event("codes_cleared"); render(); }],
+  ["Link lost", "unplug", () => event("obd_lost")],
+  ["Link up", "cable", () => event("obd_connected")],
+  ["Sensor error", "circle-alert", () => event("sensor_error")],
+  ["All clear", "check-check", () => event("all_clear")],
+];
+for (const [l, ic, fn] of SYS) {
+  const el = h(`<button class="tile" data-tip="${l}"><i data-lucide="${ic}"></i><span>${l}</span></button>`);
+  el.onclick = () => S.ignition && fn(); $("system").append(el);
+}
+
+// ---------------------------------------------------------------- wiring
+function syncAll() {
+  for (const el of $("drivetrain").children) el.classList.toggle("on", el.dataset.k === drive());
+  for (const el of $("modes").children) el.classList.toggle("on", el.dataset.k === S.mode);
+  Object.values(rows).forEach((r) => r.sync());
+  Object.values(bodyEls).forEach((e) => e.sync());
+  faultEls.forEach((e) => e.sync()); flagEls.forEach((e) => e.sync());
+  syncTires(); syncRadarUI(); render();
+}
+// ---------------------------------------------------------------- dynamics curve
+// max acceleration (mph per second) at each speed. real cars pull hard low down and fade as drag builds.
+const CURVE_X = [0, 30, 60, 100, 150, 200];
+const PRESETS = {
+  Commuter: { pts: [7, 6, 4.2, 2.4, 1, 0.3], brake: 14 },
+  Sport:    { pts: [12, 11, 8.5, 5.5, 3, 1.4], brake: 22 },
+  Hyper:    { pts: [26, 24, 19, 13, 8, 4.5], brake: 30 },
+  EV:       { pts: [16, 14, 9, 5, 2.2, 0.6], brake: 18 },
+  Truck:    { pts: [5, 4.2, 2.8, 1.4, 0.5, 0.1], brake: 10 },
+};
+let curve = [...PRESETS.Sport.pts], brakeRate = PRESETS.Sport.brake, preset = "Sport";
+const YMAX = 30;
+function accelAt(v) {
+  // smooth (cosine) interpolation between the control points
+  const x = Math.max(0, Math.min(200, v));
+  let i = CURVE_X.findIndex((cx, j) => x <= CURVE_X[j + 1]);
+  if (i < 0) i = CURVE_X.length - 2;
+  const t = (x - CURVE_X[i]) / (CURVE_X[i + 1] - CURVE_X[i]), s = (1 - Math.cos(Math.PI * t)) / 2;
+  return curve[i] + (curve[i + 1] - curve[i]) * s;
+}
+// 0-60 time for the readout, integrated from the curve
+function zeroToSixty() { let v = 0, t = 0; while (v < 60 && t < 60) { v += accelAt(v) * 0.01; t += 0.01; } return t; }
+
+const cv = $("curve"), cg = cv.getContext("2d");
+let dragPt = -1;
+function curveGeom() {
+  const r = cv.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+  if (cv.width !== Math.round(r.width * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
+  const pad = { l: 30, r: 10, t: 10, b: 20 };
+  return { w: r.width, h: r.height, dpr, pad,
+    X: (v) => pad.l + (v / 200) * (r.width - pad.l - pad.r),
+    Y: (a) => pad.t + (1 - a / YMAX) * (r.height - pad.t - pad.b),
+    A: (y) => Math.max(0, Math.min(YMAX, (1 - (y - pad.t) / (r.height - pad.t - pad.b)) * YMAX)) };
+}
+function drawCurve() {
+  const G = curveGeom(); if (!G.w) return;
+  cg.setTransform(G.dpr, 0, 0, G.dpr, 0, 0); cg.clearRect(0, 0, G.w, G.h);
+  cg.font = "500 10px Inter"; cg.textBaseline = "middle";
+  // grid
+  for (const a of [0, 10, 20, 30]) {
+    cg.strokeStyle = "#2b2e33"; cg.lineWidth = 1; cg.beginPath(); cg.moveTo(G.pad.l, Math.round(G.Y(a)) + 0.5); cg.lineTo(G.w - G.pad.r, Math.round(G.Y(a)) + 0.5); cg.stroke();
+    cg.fillStyle = "#5d6269"; cg.textAlign = "right"; cg.fillText(a, G.pad.l - 6, G.Y(a));
+  }
+  cg.textAlign = "center";
+  for (const v of [0, 50, 100, 150, 200]) { cg.fillStyle = "#5d6269"; cg.fillText(v, G.X(v), G.h - 8); }
+  // curve + fill
+  cg.beginPath();
+  for (let v = 0; v <= 200; v += 2) { const x = G.X(v), y = G.Y(accelAt(v)); v ? cg.lineTo(x, y) : cg.moveTo(x, y); }
+  cg.strokeStyle = "#3f86ff"; cg.lineWidth = 2; cg.stroke();
+  cg.lineTo(G.X(200), G.Y(0)); cg.lineTo(G.X(0), G.Y(0)); cg.closePath();
+  cg.fillStyle = "rgba(63,134,255,.12)"; cg.fill();
+  // live speed marker
+  const sx = G.X(Math.min(200, S.speed));
+  cg.strokeStyle = "rgba(255,255,255,.25)"; cg.lineWidth = 1; cg.beginPath(); cg.moveTo(sx, G.pad.t); cg.lineTo(sx, G.Y(0)); cg.stroke();
+  cg.fillStyle = "#fff"; cg.beginPath(); cg.arc(sx, G.Y(accelAt(S.speed)), 3, 0, Math.PI * 2); cg.fill();
+  // handles
+  CURVE_X.forEach((v, i) => {
+    cg.fillStyle = i === dragPt ? "#fff" : "#1d1e21"; cg.strokeStyle = "#3f86ff"; cg.lineWidth = 2;
+    cg.beginPath(); cg.rect(G.X(v) - 4, G.Y(curve[i]) - 4, 8, 8); cg.fill(); cg.stroke();
+  });
+  cg.fillStyle = "#8b9098"; cg.textAlign = "left"; cg.font = "500 10px Inter";
+  cg.fillText("mph/s", G.pad.l + 4, G.pad.t + 6);
+}
+cv.addEventListener("pointerdown", (e) => {
+  const G = curveGeom(), r = cv.getBoundingClientRect(), x = e.clientX - r.left;
+  dragPt = CURVE_X.reduce((b, v, i) => (Math.abs(G.X(v) - x) < Math.abs(G.X(CURVE_X[b]) - x) ? i : b), 0);
+  cv.setPointerCapture(e.pointerId);
+  const move = (ev) => { curve[dragPt] = Math.round(G.A(ev.clientY - r.top) * 10) / 10; preset = "Custom"; syncDyn(); };
+  move(e);
+  const up = () => { dragPt = -1; cv.removeEventListener("pointermove", move); cv.removeEventListener("pointerup", up); drawCurve(); };
+  cv.addEventListener("pointermove", move); cv.addEventListener("pointerup", up);
+});
+for (const name of Object.keys(PRESETS)) {
+  const b = h(`<button class="chip" data-p="${name}">${name}</button>`);
+  b.onclick = () => { curve = [...PRESETS[name].pts]; brakeRate = PRESETS[name].brake; preset = name; syncDyn(); };
+  $("presets").append(b);
+}
+$("brake").oninput = () => { brakeRate = +$("brake").value; syncDyn(); };
+function syncDyn() {
+  for (const b of $("presets").children) b.classList.toggle("on", b.dataset.p === preset);
+  $("brake").value = brakeRate; $("brakeVal").textContent = `${brakeRate} mph/s`;
+  $("dynAside").textContent = `0–60 ${zeroToSixty().toFixed(1)} s`;
+  drawCurve();
+}
+new ResizeObserver(drawCurve).observe(cv);
+syncDyn();
+
+// tooltip: below the element, flipped above if it would fall off screen, clamped sideways
+if (matchMedia("(hover: hover) and (pointer: fine)").matches) {
+  const tip = $("tip");
+  document.addEventListener("pointerover", (e) => {
+    const el = e.target.closest("[data-tip]");
+    if (!el) { tip.style.display = "none"; return; }
+    tip.textContent = el.dataset.tip; tip.style.display = "block";
+    const r = el.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
+    const x = Math.min(innerWidth - tw - 6, Math.max(6, r.left + r.width / 2 - tw / 2));
+    const y = r.bottom + 6 + th > innerHeight ? r.top - th - 6 : r.bottom + 6;
+    tip.style.left = `${x}px`; tip.style.top = `${y}px`;
+  });
+  document.addEventListener("pointerdown", () => { tip.style.display = "none"; });
+}
+
+$("ign").onclick = () => ignition(!S.ignition);
+// factory = built-in retina screen, aftermarket = the plastic dash unit with the pixel tft
+function setUnit(u) {
+  pixelMode = u === "aftermarket";
+  for (const b of $("unit").children) b.classList.toggle("on", b.dataset.u === u);
+  document.querySelector(".device").classList.toggle("factory", !pixelMode);
+  try { localStorage.setItem("unit", u); } catch {}
+  sizeScreen();
+}
+for (const b of $("unit").children) b.onclick = () => setUnit(b.dataset.u);
+try { if (localStorage.getItem("unit") === "factory") setUnit("factory"); } catch {}
+$("auto").onclick = () => { auto = !auto; $("auto").classList.toggle("on", auto); if (!auto) pinned.clear(); syncAll(); };
+for (const t of [1, 10, 60]) {
+  const b = h(`<button data-t="${t}" data-tip="Time ×${t}">${t}×</button>`);
+  b.onclick = () => { timeScale = t; for (const x of $("timescale").children) x.classList.toggle("on", x === b); };
+  if (t === 1) b.classList.add("on");
+  $("timescale").append(b);
+}
+function setMuted(m) {
+  muted = m; applyVol();
+  $("mute").classList.toggle("on", m); $("mute").dataset.tip = m ? "Unmute" : "Mute";
+  $("mute").innerHTML = `<i data-lucide="${m ? "volume-x" : "volume-2"}"></i>`; icons();
+}
+$("mute").onclick = () => setMuted(!muted);
+$("vol").oninput = () => { volume = +$("vol").value; applyVol(); };
+window.__sim = { S, mute: setMuted, queue, radarLoops };
+syncAll(); icons();
+
+// ---------------------------------------------------------------- loop
+let tick = 0;
+setInterval(() => {
+  // gps-ish speed: eases toward the slider with a little wander, so the screen feels live
+  const target = S.ignition ? S.speed : 0;
+  dispSpeed += (target - dispSpeed) * 0.15 + (target > 2 && tick % 3 === 0 ? (Math.random() - 0.5) * 0.6 : 0);
+  if (target < 0.5 && dispSpeed < 0.6) dispSpeed = 0;
+  // radar readout wobble, ~3x a second (redrawing jitter every frame looks broken, not live)
+  if (S.radar && tick % 3 === 0) {
+    S.radar.jf = (Math.random() - 0.5) * 0.002;
+    S.radar.jn = Math.round((Math.random() - 0.5) * 1.4);
+  }
+  physics(0.1);
+  if (!auto && S.ev && S.plugged) S.soc = Math.min(100, S.soc + 0.05 * timeScale);
+  // plugged in: announce once full
+  if (S.ev && S.plugged && S.soc >= 99.9 && !S.full) { S.full = true; event("charging_complete"); }
+  if (S.soc < 99) S.full = false;
+  if (tick % 2 === 0) Object.values(rows).forEach((r) => !r.hidden && r.sync());
+  if (tick % 10 === 0) $("qinfo").textContent = queue.length ? `${queue.length} queued` : "";
+  if (tick % 2 === 0 && dragPt < 0 && cv.offsetParent) drawCurve(); // live speed marker on the curve
+  if (tick++ % 2 === 0) evaluate();
+  render();
+}, 100);
+</script>
+</body>
+</html>
